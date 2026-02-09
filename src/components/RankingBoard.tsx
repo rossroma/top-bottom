@@ -173,10 +173,138 @@ export default function RankingBoard() {
     if (!rankingRef.current) return;
     
     try {
-      const canvas = await html2canvas(rankingRef.current, {
-        backgroundColor: '#1a1a1a',
-        scale: 2,
+      const BASE_SIZE = 1080; // 基础尺寸 1080x1080
+      const TITLE_HEIGHT = state.title ? 96 : 0; // 标题高度
+      const TIER_HEIGHT = (BASE_SIZE - TITLE_HEIGHT) / TIERS.length; // 每个分类的高度
+      
+      // 创建一个临时容器用于导出
+      const exportContainer = document.createElement('div');
+      exportContainer.style.position = 'fixed';
+      exportContainer.style.left = '-9999px';
+      exportContainer.style.top = '0';
+      exportContainer.style.backgroundColor = '#1a1a1a';
+      exportContainer.style.display = 'flex';
+      exportContainer.style.flexDirection = 'column';
+      exportContainer.style.width = `${BASE_SIZE}px`;
+      
+      // 如果有标题，添加标题元素
+      if (state.title) {
+        const titleDiv = document.createElement('div');
+        titleDiv.style.height = `${TITLE_HEIGHT}px`;
+        titleDiv.style.display = 'flex';
+        titleDiv.style.alignItems = 'center';
+        titleDiv.style.justifyContent = 'center';
+        titleDiv.style.backgroundColor = '#1a1a1a';
+        titleDiv.style.borderBottom = '1px solid #374151';
+        
+        const titleH1 = document.createElement('h1');
+        titleH1.style.fontSize = '42px';
+        titleH1.style.fontWeight = 'bold';
+        titleH1.style.color = 'white';
+        titleH1.style.margin = '0';
+        titleH1.textContent = state.title;
+        
+        titleDiv.appendChild(titleH1);
+        exportContainer.appendChild(titleDiv);
+      }
+      
+      // 创建排名区域容器
+      const rankingContainer = document.createElement('div');
+      rankingContainer.style.flex = '1';
+      rankingContainer.style.display = 'flex';
+      rankingContainer.style.flexDirection = 'column';
+      
+      // 克隆每个分类行并设置固定高度
+      TIERS.forEach((tier) => {
+        const tierItems = state.tiers[tier.id];
+        
+        const tierRow = document.createElement('div');
+        tierRow.style.height = `${TIER_HEIGHT}px`;
+        tierRow.style.display = 'flex';
+        tierRow.style.borderBottom = '1px solid #374151';
+        
+        // 标签区域
+        const labelDiv = document.createElement('div');
+        labelDiv.style.width = '120px';
+        labelDiv.style.backgroundColor = tier.bgColor;
+        labelDiv.style.color = tier.textColor;
+        labelDiv.style.display = 'flex';
+        labelDiv.style.alignItems = 'center';
+        labelDiv.style.justifyContent = 'center';
+        labelDiv.style.fontSize = '32px';
+        labelDiv.style.fontWeight = 'bold';
+        labelDiv.style.flexShrink = '0';
+        labelDiv.textContent = tier.label;
+        
+        // 内容区域
+        const contentDiv = document.createElement('div');
+        contentDiv.style.flex = '1';
+        contentDiv.style.display = 'flex';
+        contentDiv.style.alignItems = 'center';
+        contentDiv.style.gap = '12px';
+        contentDiv.style.padding = '12px';
+        contentDiv.style.backgroundColor = '#1a1a1a';
+        contentDiv.style.overflowX = 'visible';
+        
+        // 添加图片项
+        tierItems.forEach((item) => {
+          const itemDiv = document.createElement('div');
+          itemDiv.style.width = `${TIER_HEIGHT - 24}px`;
+          itemDiv.style.height = `${TIER_HEIGHT - 24}px`;
+          itemDiv.style.flexShrink = '0';
+          itemDiv.style.borderRadius = '8px';
+          itemDiv.style.overflow = 'hidden';
+          itemDiv.style.backgroundColor = '#2d2d2d';
+          
+          const img = document.createElement('img');
+          img.src = item.imageUrl;
+          img.style.width = '100%';
+          img.style.height = '100%';
+          img.style.objectFit = 'cover';
+          
+          itemDiv.appendChild(img);
+          contentDiv.appendChild(itemDiv);
+        });
+        
+        tierRow.appendChild(labelDiv);
+        tierRow.appendChild(contentDiv);
+        rankingContainer.appendChild(tierRow);
       });
+      
+      exportContainer.appendChild(rankingContainer);
+      
+      // 临时添加到 DOM
+      document.body.appendChild(exportContainer);
+      
+      // 等待图片加载
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
+      // 计算实际需要的宽度
+      const contentDivs = exportContainer.querySelectorAll('[style*="overflowX"]');
+      let maxContentWidth = 0;
+      contentDivs.forEach((div) => {
+        const scrollWidth = (div as HTMLElement).scrollWidth;
+        maxContentWidth = Math.max(maxContentWidth, scrollWidth + 120); // 120 是标签宽度
+      });
+      
+      // 如果内容宽度超过基础尺寸，调整容器宽度
+      if (maxContentWidth > BASE_SIZE) {
+        exportContainer.style.width = `${maxContentWidth}px`;
+      }
+      
+      // 设置固定高度
+      exportContainer.style.height = `${BASE_SIZE}px`;
+      
+      // 生成截图
+      const canvas = await html2canvas(exportContainer, {
+        backgroundColor: '#1a1a1a',
+        scale: 1,
+        width: maxContentWidth > BASE_SIZE ? maxContentWidth : BASE_SIZE,
+        height: BASE_SIZE,
+      });
+      
+      // 移除临时容器
+      document.body.removeChild(exportContainer);
       
       const link = document.createElement('a');
       link.download = `${state.title || '排名图'}_${Date.now()}.png`;
@@ -222,7 +350,7 @@ export default function RankingBoard() {
       >
         <div className="flex flex-1 overflow-hidden">
           {/* 左侧排名区 */}
-          <div ref={rankingRef} className="flex-1 flex flex-col bg-[#1a1a1a]">
+          <div ref={rankingRef} className="flex-1 min-w-0 flex flex-col bg-[#1a1a1a]">
             {TIERS.map((tier) => (
               <TierRow
                 key={tier.id}
@@ -236,10 +364,10 @@ export default function RankingBoard() {
           </div>
 
           {/* 分割线 */}
-          <div className="w-px bg-gray-400 print:hidden" />
+          <div className="w-px shrink-0 bg-gray-400 print:hidden" />
 
           {/* 右侧待排区 - 宽度与排序区行高一致 */}
-          <div className="w-[calc((100vh-44px)/5)] flex flex-col bg-gray-100 dark:bg-gray-800 print:hidden transition-colors duration-200">
+          <div className="w-[calc((100vh-44px)/5)] shrink-0 flex flex-col bg-gray-100 dark:bg-gray-800 print:hidden transition-colors duration-200">
             <div className="px-2 py-1.5 border-b border-gray-300 dark:border-gray-700 bg-gray-200 dark:bg-gray-700 text-xs font-bold text-gray-600 dark:text-gray-300 flex justify-between items-center shrink-0 transition-colors duration-200">
               <span>待排区</span>
               <span className="bg-blue-500 text-white text-xs px-1.5 rounded-full">

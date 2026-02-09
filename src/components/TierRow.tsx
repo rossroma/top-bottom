@@ -40,7 +40,7 @@ export const TierRow: React.FC<Props> = ({ id, label, bgColor, textColor, items,
   }
 
   return (
-    <div className="flex w-full flex-1 border-b border-gray-300 dark:border-gray-700 last:border-b-0 bg-gray-100 dark:bg-[#1a1a1a] overflow-hidden transition-colors duration-200">
+    <div className="flex w-full flex-1 min-w-0 border-b border-gray-300 dark:border-gray-700 last:border-b-0 bg-gray-100 dark:bg-[#1a1a1a] overflow-hidden transition-colors duration-200">
       <div
         className="w-24 md:w-32 flex items-center justify-center font-black text-center px-2 shrink-0 text-xl md:text-2xl"
         style={{ backgroundColor: bgColor || '#374151', color: textColor || '#ffffff' }}
